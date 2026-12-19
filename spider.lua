@@ -1,10 +1,11 @@
 -- ============================================
--- スクリプトA：蜘蛛生成＆完全追従＆UI（坂対応・水平維持）
+-- スクリプトA：蜘蛛生成＆完全追従＆UI（API認証・坂対応）
 -- ============================================
 
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
 local LocalPlayer = Players.LocalPlayer
 
 LocalPlayer.CameraMode = Enum.CameraMode.Classic
@@ -103,16 +104,33 @@ local CONFIG = {
 }
 
 -- ============================================
--- Key認証（配布時はここをその人専用のKeyに変える）
+-- Key認証（Render API問い合わせ・リトライ付き）
 -- ============================================
 
-local VALID_KEYS = { "spider2026" }
+local API_URL = "https://quadspiderapi.onrender.com/check?key="
 
 local function checkKey(input)
-    for _, key in ipairs(VALID_KEYS) do
-        if input == key then return true end
+    for attempt = 1, 3 do
+        local ok, response = pcall(function()
+            return game:HttpGet(API_URL .. HttpService:UrlEncode(input))
+        end)
+        if ok then
+            local ok2, data = pcall(function()
+                return HttpService:JSONDecode(response)
+            end)
+            if ok2 then
+                if data.valid then
+                    return true, "OK"
+                elseif data.reason == "revoked" then
+                    return false, "このKeyは無効化されています"
+                else
+                    return false, "Keyが無効です"
+                end
+            end
+        end
+        task.wait(5)
     end
-    return false
+    return false, "通信エラー（サーバー起動待ち）"
 end
 
 -- ============================================
@@ -522,7 +540,11 @@ task.wait(3.5)
 local ui = createUI()
 
 ui.authBtn.MouseButton1Click:Connect(function()
-    if checkKey(ui.keyBox.Text) then
+    ui.status.Text = "認証中..."
+    ui.status.TextColor3 = Color3.fromRGB(255, 255, 0)
+
+    local ok, msg = checkKey(ui.keyBox.Text)
+    if ok then
         ui.status.Text = "認証済み"
         ui.status.TextColor3 = Color3.fromRGB(100, 255, 100)
         ui.spawnBtn.Visible = true
@@ -531,7 +553,7 @@ ui.authBtn.MouseButton1Click:Connect(function()
         ui.authBtn.Visible = false
         ui.keyBox.Visible = false
     else
-        ui.status.Text = "Keyが無効です"
+        ui.status.Text = msg
         ui.status.TextColor3 = Color3.fromRGB(255, 100, 100)
     end
 end)
