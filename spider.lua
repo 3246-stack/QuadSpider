@@ -99,7 +99,7 @@ local CONFIG = {
 -- Key認証（Render API問い合わせ・UserId紐付け）
 -- ============================================
 
-local API_URL = "https://quadspiderapi.onrender.com/check?key="
+local API_URL = "https://quadspiderapi-1.onrender.com/check?key="
 
 local function checkKey(input)
     local userId = tostring(LocalPlayer.UserId)
