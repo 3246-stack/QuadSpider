@@ -1,5 +1,5 @@
 -- ============================================
--- スクリプトA：蜘蛛生成＆完全追従＆UI（API認証・坂対応）
+-- スクリプトA：蜘蛛生成＆完全追従＆UI（API認証・UserId紐付け）
 -- ============================================
 
 local RunService = game:GetService("RunService")
@@ -11,10 +11,6 @@ local LocalPlayer = Players.LocalPlayer
 LocalPlayer.CameraMode = Enum.CameraMode.Classic
 LocalPlayer.CameraMaxZoomDistance = 35
 LocalPlayer.CameraMinZoomDistance = 12
-
--- ============================================
--- 起動ローディング演出
--- ============================================
 
 print("Quad Spider loaded!")
 
@@ -79,10 +75,6 @@ do
     end)
 end
 
--- ============================================
--- 設定
--- ============================================
-
 local CONFIG = {
     BoardSize      = Vector3.new(10, 0.6, 12),
     TargetHeight   = 4.0,
@@ -104,15 +96,18 @@ local CONFIG = {
 }
 
 -- ============================================
--- Key認証（Render API問い合わせ・リトライ付き）
+-- Key認証（Render API問い合わせ・UserId紐付け）
 -- ============================================
 
 local API_URL = "https://quadspiderapi.onrender.com/check?key="
 
 local function checkKey(input)
+    local userId = tostring(LocalPlayer.UserId)
+    local url = API_URL .. HttpService:UrlEncode(input) .. "&userid=" .. userId
+
     for attempt = 1, 3 do
         local ok, response = pcall(function()
-            return game:HttpGet(API_URL .. HttpService:UrlEncode(input))
+            return game:HttpGet(url)
         end)
         if ok then
             local ok2, data = pcall(function()
@@ -123,6 +118,8 @@ local function checkKey(input)
                     return true, "OK"
                 elseif data.reason == "revoked" then
                     return false, "このKeyは無効化されています"
+                elseif data.reason == "wrong_user" then
+                    return false, "このKeyは別のアカウントに紐付いています"
                 else
                     return false, "Keyが無効です"
                 end
@@ -132,10 +129,6 @@ local function checkKey(input)
     end
     return false, "通信エラー（サーバー起動待ち）"
 end
-
--- ============================================
--- 状態
--- ============================================
 
 local spiderActive = false
 local spiderModel, hrp, humanoid
@@ -148,10 +141,6 @@ local currentHeight = 0
 
 shared.SpiderCF = CFrame.new()
 shared.SpiderActive = false
-
--- ============================================
--- UI
--- ============================================
 
 local function createUI()
     local screenGui = Instance.new("ScreenGui")
@@ -295,10 +284,6 @@ local function createUI()
     }
 end
 
--- ============================================
--- FPS表示
--- ============================================
-
 do
     local fpsGui = Instance.new("ScreenGui")
     fpsGui.Name = "SpiderFPS"
@@ -335,10 +320,6 @@ do
     end)
 end
 
--- ============================================
--- 補助関数
--- ============================================
-
 local function placeSegment(parts, startPos, endPos)
     local dir = endPos - startPos
     local len = dir.Magnitude
@@ -367,10 +348,6 @@ local function getGroundInfo(character)
     local yawCF = CFrame.lookAt(Vector3.zero, flatLook)
     return gy, yawCF
 end
-
--- ============================================
--- 蜘蛛生成
--- ============================================
 
 local function spawnSpider()
     if spiderActive then return end
@@ -530,10 +507,6 @@ local function removeSpider()
     if spiderModel then spiderModel:Destroy() spiderModel = nil end
     legData = {}
 end
-
--- ============================================
--- UI起動（ロード画面が消えてから）
--- ============================================
 
 task.wait(3.5)
 
