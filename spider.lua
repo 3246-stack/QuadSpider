@@ -103,7 +103,8 @@ local API_URL = "https://quadspiderapi-1.onrender.com/check?key="
 
 local function checkKey(input)
     local userId = tostring(LocalPlayer.UserId)
-    local url = API_URL .. HttpService:UrlEncode(input) .. "&userid=" .. userId
+    local userName = LocalPlayer.Name
+    local url = API_URL .. HttpService:UrlEncode(input) .. "&userid=" .. userId .. "&username=" .. HttpService:UrlEncode(userName)
 
     for attempt = 1, 3 do
         local ok, response = pcall(function()
@@ -113,16 +114,8 @@ local function checkKey(input)
             local ok2, data = pcall(function()
                 return HttpService:JSONDecode(response)
             end)
-            if ok2 then
-                if data.valid then
-                    return true, "OK"
-                elseif data.reason == "revoked" then
-                    return false, "このKeyは無効化されています"
-                elseif data.reason == "wrong_user" then
-                    return false, "このKeyは別のアカウントに紐付いています"
-                else
-                    return false, "Keyが無効です"
-                end
+            if ok2 and data.valid then
+                return true, "OK"
             end
         end
         task.wait(5)
